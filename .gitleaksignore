@@ -6,3 +6,5 @@
 # atualizações, então ela é pública por definição. A privada fica só no secret
 # TAURI_SIGNING_PRIVATE_KEY e nunca entrou no repositório.
 1a330d16e8993b410044042c3c99c2f5a4379e8e:src-tauri/tauri.updater.conf.json:generic-api-key:6
+# Falsos positivos do Gitleaks no historico (16/12/2026): ver PR de CI
+2bc1c960f24050b467fb8fde205a51abbbc31698:src-tauri/tauri.updater.conf.json:generic-api-key:6
