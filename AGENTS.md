@@ -3,7 +3,7 @@
 BSP Museum: a Tauri desktop app (Rust + Vite/TypeScript + Three.js) that catalogs GoldSrc `.bsp` maps. The Rust core (`bsp_museum_core`) serves both the app and the `bsp-museum-mcp` MCP server. Details: `README.md` and `docs/MCP.md`.
 
 ## Stack
-- Frontend: Bun, Vite 6, TypeScript 5, Three.js (`src/`), tests with `bun test`
+- Frontend: Bun, Vite 8, TypeScript 7, Three.js (`src/`), tests with `bun test`
 - Backend: Rust 2021, MSRV 1.77, Tauri 2 (`src-tauri/`). Feature `app` is the UI; without it you get only the core and MCP
 
 ## Commands
