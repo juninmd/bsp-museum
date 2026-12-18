@@ -426,6 +426,28 @@ fn escrita_atomica_substitui_sem_deixar_temporario() {
     assert!(!f.with_extension("tmp").exists());
 }
 
+#[test]
+fn escrita_atomica_concorrente_nao_colide_no_temporario() {
+    let dir = std::env::temp_dir().join(format!("bspm-atomic-race-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = dir.join("settings.json");
+    let threads: Vec<_> = (0..16)
+        .map(|i| {
+            let f = f.clone();
+            std::thread::spawn(move || crate::util::write_atomic(&f, format!("{{\"v\":{i}}}").as_bytes()).unwrap())
+        })
+        .collect();
+    for t in threads {
+        t.join().unwrap();
+    }
+    // o conteúdo final é exatamente o de uma das gravações e nenhum .tmp fica para trás
+    let raw = std::fs::read_to_string(&f).unwrap();
+    let v: i32 = serde_json::from_str::<serde_json::Value>(&raw).unwrap()["v"].as_i64().unwrap() as i32;
+    assert!((0..16).contains(&v));
+    let leftovers: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().filter(|e| e.path() != f).collect();
+    assert!(leftovers.is_empty(), "temporários restantes: {leftovers:?}");
+}
+
 mod erased {
     /// `serde_json::to_string` sem precisar nomear o tipo em cada chamada.
     pub trait Ser {
