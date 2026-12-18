@@ -119,9 +119,18 @@ pub fn texture_names(path: &Path) -> Option<std::sync::Arc<std::collections::Has
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Some((l, m, names)) = cache.lock().ok()?.get(path) {
-        if *l == len && *m == mtime {
-            return Some(names.clone());
+    // mtime tem granularidade grossa em alguns sistemas: um WAD regravado com o mesmo
+    // tamanho no mesmo tique manteria a chave antiga; só confia no cache fora dessa janela.
+    let recent = meta
+        .modified()
+        .ok()
+        .and_then(|t| std::time::SystemTime::now().duration_since(t).ok())
+        .map_or(true, |d| d.as_secs() < 2);
+    if !recent {
+        if let Some((l, m, names)) = cache.lock().ok()?.get(path) {
+            if *l == len && *m == mtime {
+                return Some(names.clone());
+            }
         }
     }
 

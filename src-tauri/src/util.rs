@@ -3,11 +3,25 @@
 use std::path::Path;
 
 /// Grava por arquivo temporário + renomeação: queda no meio da escrita não deixa o arquivo
-/// pela metade (o `settings.json` guarda favoritos e notas do usuário).
+/// pela metade (o `settings.json` guarda favoritos e notas do usuário). O temporário tem nome
+/// único por chamada para duas gravações simultâneas não truncarem uma à outra.
 pub fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
-    let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, data)?;
-    std::fs::rename(&tmp, path)
+    use std::io::Write;
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let stem = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
+    let tmp = path.with_file_name(format!(".{stem}.{}.{seq}.tmp", std::process::id()));
+    let result = (|| {
+        let mut file = std::fs::File::create(&tmp)?;
+        file.write_all(data)?;
+        file.sync_all()?;
+        drop(file);
+        std::fs::rename(&tmp, path)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result
 }
 
 /// Grava um arquivo de texto (planta SVG, relatório de auditoria, lista de FastDL).
