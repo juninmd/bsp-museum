@@ -74,7 +74,7 @@ Nenhuma variável guarda segredo. `.env*` está no `.gitignore`.
 
 - **Claude Code enxerga o acervo.** Novas ferramentas MCP devolvem imagens: `map_view` (render 3D texturizado com
   lightmap: visão geral, planta, olhos de um spawn ou câmera livre), `model_view`/`model_texture`, `image_view`
-  (TGA/BMP/LMP) e `wad_sheet` (folha de texturas), mais o prompt `tour_map`. Total: 38 ferramentas (mais `map_texture_sheet`, `map_skybox`, `map_lightmap`, `map_nearby`, `texture_usage`, `model_turnaround`, `model_filmstrip`, `sprite_sheet` e `audio_waveform`). Ver
+  (TGA/BMP/LMP) e `wad_sheet` (folha de texturas), mais o prompt `tour_map`. Total: 37 ferramentas (mais `map_texture_sheet`, `map_skybox`, `map_lightmap`, `map_nearby`, `texture_usage`, `model_turnaround`, `model_filmstrip`, `sprite_sheet` e `audio_waveform`). Ver
   [`docs/MCP.md`](docs/MCP.md).
 - **WAD**: fontes do console (lump `0x46`) agora são decodificadas.
 - **UI**: paleta de comandos (**Ctrl/⌘+K** ou `/`) com busca aproximada em mapas e comandos, atalhos (`F` filtra,
@@ -122,7 +122,7 @@ listam também o conteúdo dos `.pak`. As setas ↑↓ trocam de aba.
   forma de onda e loop; `.nav`, `.dem`, `liblist.gam`, `hud.txt`, `_detail.txt`, `mapcycle.txt`.
 - **`.mdl` completo**: bodygroups, bone controllers, blends, cores de time, chrome/aditivo/masked,
   hitboxes, attachments, eventos.
-- **Servidor MCP + exportação para agentes** (`bsp-museum-mcp`): 29 ferramentas somente leitura sobre mapas,
+- **Servidor MCP + exportação para agentes** (`bsp-museum-mcp`): 29 ferramentas somente leitura sobre mapas (hoje 37 com as imagens da v0.9),
   WADs, sprites, modelos e arquivos do mod, mais `export-context` (`index.json`, `REPORT.md`, `fastdl.txt`,
   `AGENTS.md`). Também há o botão **exportar contexto p/ agentes** na auditoria. Detalhes em
   [`docs/MCP.md`](docs/MCP.md).
@@ -463,9 +463,10 @@ a textura dele. Partes puras (tabela de skin, projeção UV, acerto de triângul
 
 | workflow | quando | o que checa |
 |---|---|---|
-| `ci.yml` (CI) | pull requests | `web`: `bun install --frozen-lockfile`, `bun run typecheck`, `bun test`, `bun run build`. `rust`: `cargo clippy --all-targets -- -D warnings` e `cargo test` em `src-tauri` (com GTK/WebKit). `core`: o mesmo com `--no-default-features` (núcleo + MCP). |
+| `ci.yml` (CI) | pull requests e push em `master` | `web`: `bun install --frozen-lockfile`, `bun run typecheck`, `bun test`, `bun run build`. `rust`: `cargo clippy --all-targets -- -D warnings` e `cargo test` em `src-tauri` (com GTK/WebKit). `core`: o mesmo com `--no-default-features` (núcleo + MCP). |
 | `validate.yml` (Validate) | pull requests e push em `master` | validação padrão do `juninmd/base-actions` (`reusable-validate.yml`): instalação, lint, testes e auditoria de dependências. |
 | `security.yml` (Security Scan) | push em `master`, semanal (domingo) e manual | varredura de segurança do `juninmd/base-actions` (`reusable-security-scan.yml`). |
+| `sast.yml` (SAST) | push em `master` e manual | análise estática via `juninmd/base-actions/.github/workflows/reusable-sast.yml` (Semgrep em modo relatório). |
 | `release.yml` (Release) | push em `master`, a cada 6 horas e manual | calcula a versão pelos commits semânticos desde a última release publicada (`feat`=minor, `fix`/`perf`/`refactor`=patch, `!`/`BREAKING CHANGE`=major) e publica aquele commit. `chore`/`docs`/`ci`/`test`/`build`/`style` não geram release. |
 | `release-commit.yml` (Publish commit) | chamado pelo `release.yml` | `verify` (typecheck, `bun test`, build, clippy `-D warnings` e `cargo test`, com e sem `--no-default-features`) ao lado de `prepare` (changelog + rascunho) e dos instaladores (Windows, Linux, macOS arm64/Intel) e do `bsp-museum-mcp` por plataforma. O rascunho só é publicado com o `verify` verde. |
 
