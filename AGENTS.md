@@ -16,6 +16,7 @@ bun run app                  # tauri dev
 cd src-tauri
 cargo clippy --all-targets -- -D warnings && cargo test                                              # with GTK/WebKit
 cargo clippy --no-default-features --all-targets -- -D warnings && cargo test --no-default-features  # core + MCP
+cd zp-replay && bun install --frozen-lockfile && bun run test && bun run build                       # zp-replay (WASM + web)
 ```
 
 ## Structure
@@ -23,6 +24,7 @@ cargo clippy --no-default-features --all-targets -- -D warnings && cargo test --
 - `src-tauri/src/bsp/`: BSP, WAD and render code. `src-tauri/src/mcp/`: MCP server. `src-tauri/src/bin/mcp.rs`: MCP binary
 - `src-tauri/tauri.conf.json` and `tauri.updater.conf.json` (updater public key)
 - `scripts/`: release scripts (`release.ts`) and screenshot generators
+- `zp-replay/`: GoldSrc demo replay PoC (Bun/TS + Rust/WASM crate + vendored `hldemo`); own lockfiles and `AGENTS.md`
 - `docs/MCP.md`: MCP reference; `prints/`: README screenshots
 
 ## Conventions
@@ -33,7 +35,7 @@ cargo clippy --no-default-features --all-targets -- -D warnings && cargo test --
 - If you change a Tauri command or the type contract (`src/types/`), update both sides
 
 ## Gotchas
-- **CI gates (all must pass):** `ci.yml` runs jobs `web` (typecheck, test, build), `rust` and `core` (clippy with `-D warnings`, plus `cargo test`). It runs on PRs and on push to `master`. `validate.yml` and `security.yml` are reusable workflows from `juninmd/base-actions` (validation, audit, secret scan)
+- **CI gates (all must pass):** `ci.yml` runs jobs `web` (typecheck, test, build), `rust` and `core` (clippy with `-D warnings`, plus `cargo test`). It runs on PRs and on push to `master`. Root `bun test` skips `zp-replay/` via `bunfig.toml`; `bun run test` calls `scripts/zp-replay-ci.ts`, which runs `zp-replay` install/tests/build only when `zp-replay/**` (or its config) changed. `validate.yml` and `security.yml` are reusable workflows from `juninmd/base-actions` (validation, audit, secret scan)
 - **Release:** `release.yml` runs on push to `master`, every 6 hours, and on demand. `scripts/release.ts plan` computes the version from semantic commits and calls `release-commit.yml`, which checks the commit, creates or resumes the draft, uploads installers and MCP, and publishes the `vX.Y.Z` tag
 - Do not commit `.env*`, keys or local paths. `src-tauri/target/`, `dist/` and `node_modules/` stay out of git
 - Do not hand-edit `bun.lock` or `src-tauri/Cargo.lock`. Regenerate them with `bun install` or `cargo`

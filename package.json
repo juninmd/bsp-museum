@@ -12,7 +12,8 @@
     "app": "tauri dev",
     "app:build": "tauri build",
     "typecheck": "tsc --noEmit",
-    "test": "bun test"
+    "test": "bun test && bun scripts/zp-replay-ci.ts",
+    "test:zp-replay": "cd zp-replay && bun install --frozen-lockfile && bun run test && bun run build"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
