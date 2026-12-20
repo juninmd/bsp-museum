@@ -11,10 +11,8 @@ viewer 3D que carrega a geometria de um mapa BSP e as trilhas de posição de um
 inteira, geradas offline.
 
 > Este componente foi incorporado ao [**bsp-museum**](../README.md): vive em `zp-replay/` na
-> raiz do repositório, com workflow próprio (`.github/workflows/zp-replay.yml`). O repositório
-> separado `juninmd/zp-replay` foi descontinuado.
-
-[![zp-replay](https://github.com/juninmd/bsp-museum/actions/workflows/zp-replay.yml/badge.svg?branch=master)](https://github.com/juninmd/bsp-museum/actions/workflows/zp-replay.yml)
+> raiz do repositório e a validação entra pelo `validate.yml` quando `zp-replay/**` muda
+> (`scripts/zp-replay-ci.ts`). O repositório separado `juninmd/zp-replay` foi descontinuado.
 
 > **Isto é uma prova de conceito, não um player de demos.** Não substitui CS 1.6, HLAE ou
 > qualquer ferramenta de replay madura. O que funciona e o que não funciona está separado
@@ -191,9 +189,10 @@ conter tudo isso; ele continua sendo seu arquivo.
   como partida.
 - Overview calibrado do mapa para escala real.
 - Sanitização antes de publicar qualquer replay.
-- O workflow `.github/workflows/zp-replay.yml` na raiz do bsp-museum roda em pull requests e
-  pushes em `master` quando `zp-replay/**` muda, executando `bun install --frozen-lockfile`,
-  `bun run test` e `bun run build`.
+- Quando `zp-replay/**` muda, `bun run test` na raiz do bsp-museum chama
+  `scripts/zp-replay-ci.ts` (dentro do `validate.yml`) e executa `bun install --frozen-lockfile`,
+  `bun run test` e `bun run build` neste diretório. Também dá para rodar direto:
+  `bun run test:zp-replay` na raiz.
 
 ## Licença
 

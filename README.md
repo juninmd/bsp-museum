@@ -62,8 +62,9 @@ bun scripts/serve.ts  # http://localhost:8080
 ```
 
 Assets reais do jogo (`.bsp`, `.dem`) não são versionados: ficam em `zp-replay/local-maps/`,
-`zp-replay/local-replays/` e `zp-replay/vendor/hldemo/test-demos/`. O CI próprio é o workflow
-`zp-replay.yml`, disparado por mudanças em `zp-replay/**`.
+`zp-replay/local-replays/` e `zp-replay/vendor/hldemo/test-demos/`. Quando `zp-replay/**` muda,
+`scripts/zp-replay-ci.ts` (chamado por `bun run test` no `validate.yml`) roda
+`bun install --frozen-lockfile`, `bun run test` e `bun run build` no subdiretório.
 
 ## Requisitos
 
@@ -488,8 +489,7 @@ a textura dele. Partes puras (tabela de skin, projeção UV, acerto de triângul
 | workflow | quando | o que checa |
 |---|---|---|
 | `ci.yml` (CI) | pull requests e push em `master` | `web`: `bun install --frozen-lockfile`, `bun run typecheck`, `bun test`, `bun run build`. `rust`: `cargo clippy --all-targets -- -D warnings` e `cargo test` em `src-tauri` (com GTK/WebKit). `core`: o mesmo com `--no-default-features` (núcleo + MCP). |
-| `zp-replay.yml` (zp-replay) | pull requests e push em `master` com mudanças em `zp-replay/**` | em `zp-replay`: `bun install --frozen-lockfile`, `bun run test` (compila o WASM) e `bun run build` (WASM + bundle web). |
-| `validate.yml` (Validate) | pull requests e push em `master` | validação padrão do `juninmd/base-actions` (`reusable-validate.yml`): instalação, lint, testes e auditoria de dependências. |
+| `validate.yml` (Validate) | pull requests e push em `master` | validação padrão do `juninmd/base-actions` (`reusable-validate.yml`): instalação, lint, testes e auditoria de dependências; com mudanças em `zp-replay/**`, `bun run test` chama `scripts/zp-replay-ci.ts` e roda `bun install --frozen-lockfile`, `bun run test` e `bun run build` em `zp-replay/`. |
 | `security.yml` (Security Scan) | push em `master`, semanal (domingo) e manual | varredura de segurança do `juninmd/base-actions` (`reusable-security-scan.yml`). |
 | `sast.yml` (SAST) | push em `master` e manual | análise estática via `juninmd/base-actions/.github/workflows/reusable-sast.yml` (Semgrep em modo relatório). |
 | `release.yml` (Release) | push em `master`, a cada 6 horas e manual | calcula a versão pelos commits semânticos desde a última release publicada (`feat`=minor, `fix`/`perf`/`refactor`=patch, `!`/`BREAKING CHANGE`=major) e publica aquele commit. `chore`/`docs`/`ci`/`test`/`build`/`style` não geram release. |

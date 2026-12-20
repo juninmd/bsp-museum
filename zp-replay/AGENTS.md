@@ -42,4 +42,4 @@ bun run serve           # serves web/ with scripts/serve.ts
 
 - The bsp-museum repository has no license file. The README says so, and `vendor/hldemo` keeps its own licenses. Do not add a license without the owner's decision.
 - `vendor/hldemo/test-demos/` is git-ignored. The parser test depends on local demo files that are not in the repo.
-- The root `.github/workflows/zp-replay.yml` runs on pull requests and pushes to `master` with a path filter for `zp-replay/**`, running `bun install --frozen-lockfile`, `bun run test` and `bun run build` in this directory. Root `bun test` ignores this directory via `bunfig.toml`; run the component tests from `zp-replay/`.
+- When `zp-replay/**` changes, root `bun run test` calls `scripts/zp-replay-ci.ts` from `validate.yml`, running `bun install --frozen-lockfile`, `bun run test` and `bun run build` in this directory (root `bun run test:zp-replay` also works). Root `bun test` ignores this directory via `bunfig.toml`; run the component tests from `zp-replay/`.
