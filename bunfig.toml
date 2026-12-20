@@ -1,0 +1,4 @@
+# O zp-replay tem lockfile, deps e build WASM próprios; os testes dele rodam
+# dentro de zp-replay/ (ver .github/workflows/zp-replay.yml).
+[test]
+pathIgnorePatterns = ["zp-replay/**"]

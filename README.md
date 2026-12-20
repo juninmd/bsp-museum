@@ -41,6 +41,30 @@ Na primeira execução, clique em **escolher pasta…** e aponte para a pasta co
 Para só ver o app no navegador (sem Tauri; os comandos do backend não respondem): `bun run dev` serve em
 `http://localhost:1420` (porta fixa, `strictPort`). `bun run build` faz typecheck e gera `dist/`.
 
+## zp-replay (demos GoldSrc)
+
+O diretório [`zp-replay/`](zp-replay/README.md) reúne o antigo repositório `juninmd/zp-replay`
+incorporado ao bsp-museum: prova de conceito que abre um demo GoldSrc (`.dem`) no navegador, faz o
+parse via WebAssembly (`crate/` sobre o `hldemo` vendorizado em `vendor/hldemo/`) e desenha a
+trajetória do gravador. Inclui também o viewer 3D de mapa BSP + trilhas offline e o extrator
+`scripts/extract-replay.ts`.
+
+O componente é independente: tem o próprio `package.json`, `bun.lock` e crate Cargo. O que funciona,
+as limitações, a privacidade e o uso dos viewers 2D/3D estão em
+[`zp-replay/README.md`](zp-replay/README.md).
+
+```bash
+cd zp-replay
+bun install
+bun run test          # compila o WASM e roda os testes Bun
+bun run build         # WASM + bundle web/map-app.js
+bun scripts/serve.ts  # http://localhost:8080
+```
+
+Assets reais do jogo (`.bsp`, `.dem`) não são versionados: ficam em `zp-replay/local-maps/`,
+`zp-replay/local-replays/` e `zp-replay/vendor/hldemo/test-demos/`. O CI próprio é o workflow
+`zp-replay.yml`, disparado por mudanças em `zp-replay/**`.
+
 ## Requisitos
 
 - [Bun](https://bun.sh) (gerenciador de pacotes e runner de testes; o CI usa a versão estável mais recente — não há versão fixada).
@@ -464,6 +488,7 @@ a textura dele. Partes puras (tabela de skin, projeção UV, acerto de triângul
 | workflow | quando | o que checa |
 |---|---|---|
 | `ci.yml` (CI) | pull requests e push em `master` | `web`: `bun install --frozen-lockfile`, `bun run typecheck`, `bun test`, `bun run build`. `rust`: `cargo clippy --all-targets -- -D warnings` e `cargo test` em `src-tauri` (com GTK/WebKit). `core`: o mesmo com `--no-default-features` (núcleo + MCP). |
+| `zp-replay.yml` (zp-replay) | pull requests e push em `master` com mudanças em `zp-replay/**` | em `zp-replay`: `bun install --frozen-lockfile`, `bun run test` (compila o WASM) e `bun run build` (WASM + bundle web). |
 | `validate.yml` (Validate) | pull requests e push em `master` | validação padrão do `juninmd/base-actions` (`reusable-validate.yml`): instalação, lint, testes e auditoria de dependências. |
 | `security.yml` (Security Scan) | push em `master`, semanal (domingo) e manual | varredura de segurança do `juninmd/base-actions` (`reusable-security-scan.yml`). |
 | `sast.yml` (SAST) | push em `master` e manual | análise estática via `juninmd/base-actions/.github/workflows/reusable-sast.yml` (Semgrep em modo relatório). |
