@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { emptyAnnotation, isEmptyAnnotation, annotationKey } from "./lib/filters.ts";
+import { saveQueue } from "./lib/save-queue.ts";
 import type { Annotation, MapSummary, Settings } from "./types.ts";
 
 /** Estado global mínimo: configurações (persistidas no backend) e o acervo carregado. */
@@ -15,11 +16,22 @@ export function applySettings(loaded: Partial<Settings>): void {
   settings.annotations ??= {};
 }
 
+const save = saveQueue(() => invoke<void>("save_settings", { settings }));
+let reportSave: (error: string | null) => void = () => {};
+
+/** Avisa o resultado de cada gravação: a mensagem da falha, ou `null` quando gravou. */
+export function onSave(listener: (error: string | null) => void): void {
+  reportSave = listener;
+}
+
 export async function saveSettings(): Promise<void> {
+  // sem backend (pré-visualização no navegador) as preferências só valem na sessão
+  if (!("__TAURI_INTERNALS__" in window)) return;
   try {
-    await invoke("save_settings", { settings });
-  } catch {
-    // sem backend (ex.: pré-visualização no navegador) as preferências só valem na sessão
+    await save();
+    reportSave(null);
+  } catch (err) {
+    reportSave(String(err));
   }
 }
 

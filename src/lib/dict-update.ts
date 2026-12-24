@@ -12,6 +12,10 @@ export const DICT_UPDATE: Record<string, [string, string]> = {
 Object.assign(DICT_UPDATE, {
   "tools.settings": ["configurações", "settings"],
   "settings.title": ["Configurações", "Settings"],
+  "settings.saveFailed": [
+    "favoritos, notas e preferências não foram salvos: {0}",
+    "favorites, notes and preferences were not saved: {0}",
+  ],
   "settings.version": ["Versão instalada", "Installed version"],
   "settings.language": ["Idioma", "Language"],
   "settings.theme": ["Tema", "Theme"],
