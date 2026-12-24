@@ -42,9 +42,8 @@ pub fn fnv64(bytes: &[u8]) -> u64 {
     h
 }
 
-fn audit_one(path: &Path, slots: usize) -> AuditRow {
-    let summary = catalog::summarize_file(path);
-    let mut row = AuditRow {
+fn row_of(summary: &catalog::MapSummary) -> AuditRow {
+    AuditRow {
         name: summary.name.clone(),
         path: summary.path.clone(),
         file_size: summary.file_size,
@@ -54,7 +53,11 @@ fn audit_one(path: &Path, slots: usize) -> AuditRow {
         bsp_version: summary.bsp_version,
         error: summary.error.clone(),
         findings: Vec::new(),
-    };
+    }
+}
+
+fn audit_one(path: &Path, slots: usize) -> AuditRow {
+    let mut row = row_of(&catalog::summarize_file(path));
     if row.error.is_some() {
         return row;
     }
@@ -96,7 +99,29 @@ pub fn run(dir: &Path, slots: usize) -> AuditReport {
 /// Auditoria de uma lista de arquivos já escolhida (`dir` só rotula o relatório).
 /// O servidor MCP filtra os `.bsp` que escapam da raiz permitida antes de chamar.
 pub fn run_files(dir: &Path, files: Vec<std::path::PathBuf>, slots: usize) -> AuditReport {
-    let rows: Vec<AuditRow> = crate::util::par_map(&files, |p| audit_one(p, slots));
+    run_files_with(dir, files, slots, |p| audit_one(p, slots))
+}
+
+fn run_files_with(dir: &Path, files: Vec<std::path::PathBuf>, slots: usize, one: impl Fn(&Path) -> AuditRow + Sync) -> AuditReport {
+    let rows = crate::util::par_map(&files, |p| one(p), |p, msg| row_of(&catalog::failed_summary(p, msg)));
     let sizes: Vec<(String, u64)> = rows.iter().map(|r| (r.path.clone(), r.file_size)).collect();
     AuditReport { dir: dir.to_string_lossy().to_string(), slots, duplicates: find_duplicates(&sizes), rows }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mapa_que_derruba_o_parser_vira_linha_com_erro() {
+        let files: Vec<std::path::PathBuf> = (0..40).map(|i| format!("maps/m{i:02}.bsp").into()).collect();
+        let report = run_files_with(Path::new("maps"), files, 32, |p| {
+            assert!(!p.ends_with("m07.bsp"), "indice fora do lump");
+            row_of(&catalog::failed_summary(p, String::new()))
+        });
+        assert_eq!(report.rows.len(), 40, "nenhum mapa some da auditoria");
+        let bad = &report.rows[7];
+        assert_eq!(bad.name, "m07");
+        assert!(bad.error.as_deref().unwrap().contains("indice fora do lump"), "{:?}", bad.error);
+    }
 }

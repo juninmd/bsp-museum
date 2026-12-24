@@ -64,22 +64,53 @@ pub fn read_checked(path: &Path, exts: &[&str], max_bytes: u64) -> Result<Vec<u8
     std::fs::read(path).map_err(|e| format!("não leu {}: {e}", path.display()))
 }
 
+/// Roda `f` e devolve a mensagem do pânico em vez de deixá-lo subir.
+fn guarded<R>(f: impl FnOnce() -> R) -> Result<R, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).map_err(|p| {
+        let text = p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned());
+        format!("falha interna ao analisar: {}", text.as_deref().unwrap_or("sem mensagem"))
+    })
+}
+
 /// Aplica `f` a cada item em até 8 threads e devolve os resultados na ordem de entrada.
-/// Serve às varreduras de pasta (auditoria, exportação de contexto): um mapa por vez no pior caso.
-pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+/// Serve às varreduras de pasta (galeria, auditoria, exportação de contexto). Um item que entra em
+/// pânico vira `on_panic(item, mensagem)`: a saída tem sempre o tamanho da entrada, então um mapa
+/// hostil não some calado nem leva junto os vizinhos da mesma thread.
+pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync, on_panic: impl Fn(&T, String) -> R + Sync) -> Vec<R> {
+    let one = |item: &T| guarded(|| f(item)).unwrap_or_else(|msg| on_panic(item, msg));
     let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(8);
     if items.len() < 2 || workers < 2 {
-        return items.iter().map(&f).collect();
+        return items.iter().map(one).collect();
     }
     let chunk = items.len().div_ceil(workers);
-    let f = &f;
-    let mut parts: Vec<Vec<R>> = Vec::new();
+    let one = &one;
+    let mut out: Vec<R> = Vec::with_capacity(items.len());
     std::thread::scope(|scope| {
-        let handles: Vec<_> = items.chunks(chunk).map(|slice| scope.spawn(move || slice.iter().map(f).collect::<Vec<_>>())).collect();
+        let handles: Vec<_> = items.chunks(chunk).map(|slice| scope.spawn(move || slice.iter().map(one).collect::<Vec<_>>())).collect();
         for h in handles {
-            // thread que entrou em pânico: o trecho some; quem chama confere o tamanho se importar
-            parts.push(h.join().unwrap_or_default());
+            // só chega aqui em pânico se o próprio `on_panic` falhar: é erro nosso, não do arquivo
+            out.extend(h.join().unwrap_or_else(|p| std::panic::resume_unwind(p)));
         }
     });
-    parts.into_iter().flatten().collect()
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn panico_em_um_item_nao_apaga_os_vizinhos() {
+        let items: Vec<u32> = (0..64).collect();
+        let out = par_map(&items, |&i| if i == 5 { panic!("boom {i}") } else { Ok(i) }, |_, msg| Err(msg));
+        assert_eq!(out.len(), 64, "um item por entrada");
+        assert_eq!(out[5], Err("falha interna ao analisar: boom 5".to_string()));
+        assert!(out.iter().enumerate().all(|(i, r)| i == 5 || *r == Ok(i as u32)), "ordem e vizinhos preservados");
+    }
+
+    #[test]
+    fn panico_com_um_item_so_tambem_vira_erro() {
+        let out = par_map(&[1u8], |_| -> Result<u8, String> { panic!("sozinho") }, |_, msg| Err(msg));
+        assert_eq!(out, vec![Err("falha interna ao analisar: sozinho".to_string())]);
+    }
 }
