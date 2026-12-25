@@ -26,6 +26,7 @@ pub mod textfiles;
 pub mod util;
 pub mod volumes;
 pub mod wadlist;
+pub mod walk;
 #[cfg(test)]
 mod fixture;
 #[cfg(test)]

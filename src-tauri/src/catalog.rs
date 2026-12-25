@@ -242,21 +242,7 @@ fn parse_first_model(bytes: &[u8]) -> Option<crate::bsp::Model> {
 }
 
 pub fn find_bsp_files(dir: &Path) -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(current) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&current) else { continue };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                stack.push(path);
-            } else if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("bsp")) {
-                out.push(path);
-            }
-        }
-    }
-    out.sort();
-    out
+    crate::walk::files_with_ext(dir, "bsp")
 }
 
 /// Varredura paralela sem índice persistente (os testes usam; o app usa `scan_cached`).
@@ -893,21 +879,7 @@ pub struct ModelDir {
 }
 
 fn find_mdl_files(dir: &Path) -> Vec<PathBuf> {
-    let mut out = Vec::new();
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(current) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&current) else { continue };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                stack.push(path);
-            } else if path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("mdl")) {
-                out.push(path);
-            }
-        }
-    }
-    out.sort();
-    out
+    crate::walk::files_with_ext(dir, "mdl")
 }
 
 /// Agrupa os `.mdl` encontrados sob `root` pela pasta imediata que os contém.
