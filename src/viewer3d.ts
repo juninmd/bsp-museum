@@ -14,6 +14,8 @@ import { cameraToMap, type MapCamera } from "./lib/camera.ts";
 import { buildChunks, toWorld, visibleIndices, type Chunk } from "./lib/geometry.ts";
 import { inputFromMesh } from "./lib/chunker.ts";
 import { Pvs } from "./lib/pvs.ts";
+import { RedrawGate, wakeOnCall } from "./lib/redraw.ts";
+import { textureLoads } from "./texture-loads.ts";
 import { Overlays, rgb01, type OverlayKey, type PickInfo, type SoundVisual, type VolumeCategory } from "./viewer-overlays.ts";
 import type {
   AmbientSound,
@@ -652,7 +654,15 @@ export function mount3D(
     lastLeaf = -2; // reavalia o PVS a partir da nova posição
   }
 
+  // Parada, a vista não é redesenhada: num notebook isso é bateria e ventoinha.
+  const gate = new RedrawGate();
+  const wake = () => gate.wake();
+  controls.addEventListener("change", wake);
+  renderer.domElement.addEventListener("webglcontextrestored", wake);
+  let seenLoads = -1;
+
   const resize = () => {
+    wake();
     const w = container.clientWidth || 1;
     const h = container.clientHeight || 1;
     renderer.setSize(w, h, false);
@@ -953,6 +963,7 @@ export function mount3D(
     down = { x: ev.clientX, y: ev.clientY, t: performance.now() };
   };
   const onPointerUp = (ev: PointerEvent) => {
+    wake();
     const d = down;
     down = null;
     if (!d || mode === "fps" || !anyPickable()) return;
@@ -991,6 +1002,16 @@ export function mount3D(
   let frameListener: ((pose: ListenerPose, nowMs: number) => void) | null = null;
   const listenFwd = new THREE.Vector3();
   const listenUp = new THREE.Vector3();
+  /** A imagem muda sozinha, sem ninguém mexer. */
+  const animating = () =>
+    mode === "fps" ||
+    marker.visible ||
+    (texturedOn && ((scrollEntries.length > 0 && layerOn.scroll) || animEntries.length > 0 || fxEntries.length > 0)) ||
+    (styleUniforms !== null && layerOn.lightAnim) ||
+    (layerOn.movers && nodes.size > 0) ||
+    layerOn.sound3d ||
+    overlays.animating(layerOn.lightAnim);
+
   const animate = () => {
     raf = requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.1);
@@ -1036,6 +1057,11 @@ export function mount3D(
       if (hit) showTip(hit.info, pointer.x, pointer.y, false);
       else hideTip();
     }
+    if (textureLoads() !== seenLoads) {
+      seenLoads = textureLoads();
+      wake();
+    }
+    if (!gate.needed(animating())) return;
     refreshPvs();
     renderer.render(scene, camera);
     const now = performance.now();
@@ -1058,7 +1084,7 @@ export function mount3D(
   const stat = (count: number, name: LayerName): LayerStat => ({ count, on: layerOn[name] });
   const distinct = <T,>(xs: Iterable<T>) => new Set(xs).size;
 
-  return {
+  const api: Viewer3D = {
     setTextured(on) {
       texturedOn = on;
       refreshMaterials();
@@ -1211,6 +1237,7 @@ export function mount3D(
       renderer.domElement.remove();
     },
   };
+  return wakeOnCall(api, gate);
 }
 
 function fitTarget(mesh: MeshDetail): { center: [number, number, number]; size: [number, number, number] } {
