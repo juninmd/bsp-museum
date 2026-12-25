@@ -473,6 +473,15 @@ export class Overlays {
     }
   }
 
+  /** Há algo que `update` faz mudar sozinho com o tempo? */
+  animating(lightsAnimated: boolean): boolean {
+    return (
+      this.radiusBall.visible ||
+      (this.groups.sprites.visible && this.spriteInsts.some((s) => s.frameCount > 1)) ||
+      (this.lightMesh !== null && this.groups.lights.visible && lightsAnimated && this.lightStyleIdx.some((s) => s !== 0))
+    );
+  }
+
   /** Força a releitura das cores das luzes (liga/desliga de um estilo). */
   invalidateLights(): void {
     this.lastLightFrame = -1;
