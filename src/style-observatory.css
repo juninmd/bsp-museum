@@ -63,7 +63,8 @@ body::before {
     radial-gradient(620px 620px at 24% -8%, rgba(27, 154, 166, 0.32), transparent 70%),
     radial-gradient(520px 520px at 100% 18%, rgba(90, 75, 214, 0.2), transparent 70%),
     radial-gradient(460px 460px at 8% 100%, rgba(201, 138, 26, 0.14), transparent 70%);
-  animation: obs-drift 26s ease-in-out infinite alternate;
+  /* passa uma vez e assenta: sem fim, cada quadro refazia o desfoque de todos os painéis de vidro por cima */
+  animation: obs-drift 12s ease-in-out both;
 }
 :root[data-theme="light"] body::before { opacity: 0.45; }
 body::after {
@@ -85,7 +86,7 @@ body::after {
 .rail .mark {
   width: 42px; height: 42px; border-radius: 13px; margin-bottom: 14px;
   background: conic-gradient(from 210deg, #38d9c3, #f6b93b, #38d9c3); box-shadow: 0 10px 30px -8px rgba(56, 217, 195, 0.6);
-  animation: obs-breathe 5s ease-in-out infinite;
+  animation: obs-breathe 5s ease-in-out 2;
 }
 .rail .nav-view { display: flex; flex-direction: column; gap: 10px; background: none; border: 0; padding: 0; }
 .rail-btn {
