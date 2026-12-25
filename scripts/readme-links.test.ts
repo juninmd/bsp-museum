@@ -4,7 +4,10 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const readme = readFileSync(resolve(root, "README.md"), "utf8");
+const read = (file: string) => readFileSync(resolve(root, file), "utf8");
+const readme = read("README.md");
+const dev = read("docs/desenvolvimento.md");
+const docs = ["README.md", ...readdirSync(resolve(root, "docs")).filter((f) => f.endsWith(".md")).map((f) => `docs/${f}`)];
 
 function localTargets(markdown: string): string[] {
   const targets: string[] = [];
@@ -18,20 +21,20 @@ function localTargets(markdown: string): string[] {
   return targets;
 }
 
-test("every local link and image in README.md points to an existing file", () => {
-  const missing = localTargets(readme).filter((target) => !existsSync(resolve(root, target)));
+test.each(docs)("every local link and image in %s points to an existing file", (file) => {
+  const missing = localTargets(read(file)).filter((target) => !existsSync(resolve(root, dirname(file), target)));
   expect(missing).toEqual([]);
 });
 
-test("README documents the real CI triggers for ci.yml", () => {
+test("the development guide documents the real CI triggers for ci.yml", () => {
   const ci = readFileSync(resolve(root, ".github/workflows/ci.yml"), "utf8");
   expect(ci).toMatch(/push:\s*\r?\n\s*branches:\s*\[?master\]?/);
-  const row = readme.split(/\r?\n/).find((line) => line.includes("| `ci.yml` (CI) |")) ?? "";
+  const row = dev.split(/\r?\n/).find((line) => line.includes("| `ci.yml` (CI) |")) ?? "";
   expect(row).toContain("pull requests e push em `master`");
 });
 
 test("every workflow in .github/workflows is documented in the CI gates table", () => {
-  const rows = readme.split(/\r?\n/).filter((line) => /^\| `[a-z-]+\.yml` /.test(line));
+  const rows = dev.split(/\r?\n/).filter((line) => /^\| `[a-z-]+\.yml` /.test(line));
   for (const file of readdirSync(resolve(root, ".github/workflows")).filter((name) => name.endsWith(".yml"))) {
     expect(rows.some((row) => row.startsWith(`| \`${file}\` `))).toBe(true);
   }
@@ -43,5 +46,6 @@ test("README tool count matches the MCP tool registry", () => {
     const source = readFileSync(resolve(root, `src-tauri/src/mcp/tools_${file}.rs`), "utf8");
     registered += (source.match(/tool\(\s*"([a-z_]+)"/g) ?? []).length;
   }
-  expect(readme).toContain(`Total: ${registered} ferramentas`);
+  expect(readme).toContain(`São ${registered} ferramentas`);
+  expect(read("docs/funcionalidades.md")).toContain(`Total: ${registered} ferramentas`);
 });

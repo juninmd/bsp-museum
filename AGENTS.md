@@ -1,6 +1,6 @@
 # AGENTS.md
 
-BSP Museum: a Tauri desktop app (Rust + Vite/TypeScript + Three.js) that catalogs GoldSrc `.bsp` maps. The Rust core (`bsp_museum_core`) serves both the app and the `bsp-museum-mcp` MCP server. Details: `README.md` and `docs/MCP.md`.
+BSP Museum: a Tauri desktop app (Rust + Vite/TypeScript + Three.js) that catalogs GoldSrc `.bsp` maps. The Rust core (`bsp_museum_core`) serves both the app and the `bsp-museum-mcp` MCP server. User overview: `README.md`; details: `docs/`.
 
 ## Stack
 - Frontend: Bun, Vite 8, TypeScript 7, Three.js (`src/`), tests with `bun test`
@@ -25,7 +25,7 @@ cd zp-replay && bun install --frozen-lockfile && bun run test && bun run build  
 - `src-tauri/tauri.conf.json` and `tauri.updater.conf.json` (updater public key)
 - `scripts/`: release scripts (`release.ts`) and screenshot generators
 - `zp-replay/`: GoldSrc demo replay PoC (Bun/TS + Rust/WASM crate + vendored `hldemo`); own lockfiles and `AGENTS.md`
-- `docs/MCP.md`: MCP reference; `prints/`: README screenshots
+- `docs/`: `funcionalidades.md` (every screen), `formatos.md` (BSP/MDL reading and limitations), `desenvolvimento.md` (architecture, CI, releases), `MCP.md`. `prints/`: screenshots. Keep `README.md` short: put details in `docs/`; `scripts/readme-links.test.ts` checks links, the CI table and the MCP tool count
 
 ## Conventions
 - Release version comes from the `vX.Y.Z` tag that `release.yml` creates from commits. Do not edit `version` in `package.json` or `tauri.conf.json` to "release"
