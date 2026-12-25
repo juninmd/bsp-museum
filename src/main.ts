@@ -18,7 +18,7 @@ import { fmtSize } from "./lib/report.ts";
 import { appVersion, checkForUpdate, installUpdate, onUpdateProgress, percent } from "./lib/updates.ts";
 import { openSettings } from "./ui/settings.ts";
 import type { UpdateInfo } from "./types/updater.ts";
-import { annotationOf, applySettings, maps, saveSettings, setMaps, settings, updateAnnotation } from "./store.ts";
+import { annotationOf, applySettings, maps, onSave, saveSettings, setMaps, settings, updateAnnotation } from "./store.ts";
 import type { Lang, MapDetail, MapSummary, Settings, Theme } from "./types.ts";
 import { openAudit } from "./ui/audit.ts";
 import { openCompare } from "./ui/compare.ts";
@@ -70,10 +70,23 @@ const compareSet: string[] = [];
 /** detalhe aberto no momento (para redesenhar ao trocar de idioma) */
 let current: { map: MapSummary; detail: MapDetail } | null = null;
 
-function setStatus(text: string, tone: "info" | "error" = "info") {
-  statusBar.textContent = text;
-  statusBar.dataset.tone = tone;
+type Tone = "info" | "error";
+let status: { text: string; tone: Tone } = { text: "", tone: "info" };
+/** falha da última gravação das configurações; fica à vista até uma gravação dar certo */
+let saveError: string | null = null;
+
+function setStatus(text: string, tone: Tone = "info") {
+  status = { text, tone };
+  const unsaved = saveError !== null && tone === "info";
+  statusBar.textContent = unsaved ? t("settings.saveFailed", saveError!) : text;
+  statusBar.dataset.tone = unsaved ? "error" : tone;
 }
+
+onSave((error) => {
+  if (error === saveError) return;
+  saveError = error;
+  setStatus(status.text, status.tone);
+});
 
 // ------------------------------------------------------------------ tema e idioma
 
