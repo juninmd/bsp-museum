@@ -540,24 +540,9 @@ pub fn wad_usage_with(wad_path: &Path, maps_dir: &Path, limits: UsageLimits) -> 
     let truncated = files.len() > limits.max_maps;
     files.truncate(limits.max_maps);
 
-    // mesmo esquema de `catalog::scan`: fatias por thread, sem dependência externa
-    let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(8);
-    let read_chunk = |slice: &[PathBuf]| -> Vec<(String, Option<Vec<String>>)> {
-        slice.iter().map(|p| (map_name(p), bsp_texture_names(p))).collect()
-    };
-    let per_map: Vec<(String, Option<Vec<String>>)> = if files.len() < 2 || workers < 2 {
-        read_chunk(&files)
-    } else {
-        let chunk = files.len().div_ceil(workers);
-        let mut parts: Vec<Vec<(String, Option<Vec<String>>)>> = Vec::new();
-        std::thread::scope(|scope| {
-            let handles: Vec<_> = files.chunks(chunk).map(|slice| scope.spawn(move || read_chunk(slice))).collect();
-            for handle in handles {
-                parts.push(handle.join().unwrap_or_default());
-            }
-        });
-        parts.into_iter().flatten().collect()
-    };
+    // um BSP que derruba o leitor conta como ilegível, como os que não abrem
+    let per_map: Vec<(String, Option<Vec<String>>)> =
+        crate::util::par_map(&files, |p| (map_name(p), bsp_texture_names(p)), |p, _| (map_name(p), None));
 
     let mut users: HashMap<&str, Vec<String>> = HashMap::new();
     let (mut scanned, mut unreadable) = (0usize, 0usize);

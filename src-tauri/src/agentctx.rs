@@ -77,12 +77,13 @@ fn rel_of(dir: &Path, file: &Path) -> String {
 /// Abre cada arquivo (em paralelo) e acha os duplicados. `dir` só serve para os caminhos relativos.
 pub fn collect(dir: &Path, files: Vec<PathBuf>, slots: usize) -> Collected {
     let slots = slots.clamp(2, 128);
-    let maps: Vec<MapRecord> = crate::util::par_map(&files, |f| MapRecord {
+    let record = |f: &PathBuf, detail: Result<MapDetail, String>| MapRecord {
         file: f.clone(),
         rel: rel_of(dir, f),
         name: f.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default(),
-        detail: catalog::detail_lite(f, slots),
-    });
+        detail,
+    };
+    let maps = crate::util::par_map(&files, |f| record(f, catalog::detail_lite(f, slots)), |f, msg| record(f, Err(msg)));
     let sizes: Vec<(String, u64)> =
         maps.iter().map(|m| (m.file.to_string_lossy().to_string(), std::fs::metadata(&m.file).map(|x| x.len()).unwrap_or(0))).collect();
     let by_path: HashMap<String, &str> = maps.iter().map(|m| (m.file.to_string_lossy().to_string(), m.rel.as_str())).collect();

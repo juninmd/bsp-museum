@@ -149,11 +149,15 @@ fn read_lump(file: &mut File, lump: Lump) -> std::io::Result<Vec<u8>> {
     Ok(buf)
 }
 
-/// Resumo barato: cabeçalho + lump de entidades + lump de modelos.
-pub fn summarize_file(path: &Path) -> MapSummary {
+/// Resumo de um mapa do qual só se conhece o caminho; `error` diz por quê.
+pub fn failed_summary(path: &Path, error: String) -> MapSummary {
+    MapSummary { error: Some(error), ..blank_summary(path) }
+}
+
+fn blank_summary(path: &Path) -> MapSummary {
     let name = map_name(path);
     let mode = entities::mode_from_prefix(&name);
-    let mut summary = MapSummary {
+    MapSummary {
         path: path.to_string_lossy().to_string(),
         name,
         file_size: std::fs::metadata(path).map(|m| m.len()).unwrap_or(0),
@@ -169,7 +173,12 @@ pub fn summarize_file(path: &Path) -> MapSummary {
         error: None,
         problems: Vec::new(),
         bsp_version: 0,
-    };
+    }
+}
+
+/// Resumo barato: cabeçalho + lump de entidades + lump de modelos.
+pub fn summarize_file(path: &Path) -> MapSummary {
+    let mut summary = blank_summary(path);
 
     let mut file = match File::open(path) {
         Ok(f) => f,
@@ -248,24 +257,7 @@ pub fn find_bsp_files(dir: &Path) -> Vec<PathBuf> {
 /// Varredura paralela sem índice persistente (os testes usam; o app usa `scan_cached`).
 #[cfg(test)]
 pub fn scan(dir: &Path) -> Vec<MapSummary> {
-    let files = find_bsp_files(dir);
-    let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(8);
-    if files.len() < 2 || workers < 2 {
-        return files.iter().map(|p| summarize_file(p)).collect();
-    }
-
-    let chunk = files.len().div_ceil(workers);
-    let mut results: Vec<Vec<MapSummary>> = Vec::new();
-    std::thread::scope(|scope| {
-        let handles: Vec<_> = files
-            .chunks(chunk)
-            .map(|slice| scope.spawn(move || slice.iter().map(|p| summarize_file(p)).collect::<Vec<_>>()))
-            .collect();
-        for handle in handles {
-            results.push(handle.join().unwrap_or_default());
-        }
-    });
-    results.into_iter().flatten().collect()
+    crate::util::par_map(&find_bsp_files(dir), |p| summarize_file(p), |p, msg| failed_summary(p, msg))
 }
 
 /// Índice persistente da varredura: o resumo de cada mapa, guardado com tamanho e
@@ -303,6 +295,10 @@ fn stamp(path: &Path) -> (u64, u64) {
 /// Varredura que reaproveita o índice: só os arquivos novos ou alterados são lidos.
 /// Devolve os resumos e quantos vieram do cache.
 pub fn scan_cached(dir: &Path, cache: &mut IndexCache) -> (Vec<MapSummary>, usize) {
+    scan_cached_with(dir, cache, summarize_file)
+}
+
+fn scan_cached_with(dir: &Path, cache: &mut IndexCache, summarize: impl Fn(&Path) -> MapSummary + Sync) -> (Vec<MapSummary>, usize) {
     if cache.version != INDEX_VERSION {
         *cache = IndexCache { version: INDEX_VERSION, entries: HashMap::new() };
     }
@@ -325,26 +321,16 @@ pub fn scan_cached(dir: &Path, cache: &mut IndexCache) -> (Vec<MapSummary>, usiz
     }
     let hits = files.len() - stale.len();
 
-    let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(8);
-    let fresh: Vec<(usize, MapSummary)> = if stale.len() < 2 || workers < 2 {
-        stale.iter().map(|(i, p)| (*i, summarize_file(p))).collect()
-    } else {
-        let chunk = stale.len().div_ceil(workers);
-        let mut parts: Vec<Vec<(usize, MapSummary)>> = Vec::new();
-        std::thread::scope(|scope| {
-            let handles: Vec<_> = stale
-                .chunks(chunk)
-                .map(|slice| scope.spawn(move || slice.iter().map(|(i, p)| (*i, summarize_file(p))).collect::<Vec<_>>()))
-                .collect();
-            for h in handles {
-                parts.push(h.join().unwrap_or_default());
-            }
-        });
-        parts.into_iter().flatten().collect()
-    };
+    let fresh = crate::util::par_map(&stale, |(i, p)| (*i, summarize(p)), |(i, p), msg| (*i, failed_summary(p, msg)));
     for (i, summary) in fresh {
         let (size, mtime) = stamps[i];
-        cache.entries.insert(files[i].to_string_lossy().to_string(), IndexEntry { size, mtime, summary: summary.clone() });
+        let key = files[i].to_string_lossy().to_string();
+        // erro não entra no índice: arquivo preso por outro programa é relido na próxima abertura
+        if summary.error.is_none() {
+            cache.entries.insert(key, IndexEntry { size, mtime, summary: summary.clone() });
+        } else {
+            cache.entries.remove(&key);
+        }
         slots[i] = Some(summary);
     }
     (slots.into_iter().flatten().collect(), hits)
@@ -997,4 +983,34 @@ pub fn load_sequence_ex(
         *v = (*v * 1e4).round() / 1e4;
     }
     Ok(frames)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mapa_que_derruba_o_parser_aparece_na_galeria_e_nao_fica_no_indice() {
+        let root = std::env::temp_dir().join(format!("bsp-museum-panico-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        for i in 0..40 {
+            std::fs::write(root.join(format!("m{i:02}.bsp")), b"x").unwrap();
+        }
+        let mut cache = IndexCache::default();
+        let summarize = |p: &Path| {
+            assert!(!p.ends_with("m07.bsp"), "indice fora do lump");
+            blank_summary(p)
+        };
+        let (maps, _) = scan_cached_with(&root, &mut cache, summarize);
+        assert_eq!(maps.len(), 40, "nenhum mapa some da galeria");
+        assert_eq!(maps[7].name, "m07");
+        assert!(maps[7].error.as_deref().unwrap().contains("indice fora do lump"));
+        assert_eq!(cache.entries.len(), 39, "o que falhou é tentado de novo na próxima abertura");
+
+        let (again, hits) = scan_cached_with(&root, &mut cache, blank_summary);
+        assert_eq!((hits, again.len()), (39, 40));
+        assert!(again[7].error.is_none());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
