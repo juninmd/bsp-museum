@@ -217,6 +217,8 @@ bsp-museum-mcp export-context /caminho/cstrike/maps --out ./contexto [--format j
 No código: `bsp_museum_core::agentctx::export(dir, out, slots) -> Result<ExportSummary, String>`
 (e `export_with(dir, out, slots, Format)`), para o app chamar sem passar pelo binário.
 
+A saída real de `--help`, `--version` e de um `export-context` está em [`terminal.txt`](terminal.txt).
+
 ## Testes
 
 ```bash
