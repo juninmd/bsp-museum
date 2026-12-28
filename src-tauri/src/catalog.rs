@@ -1,7 +1,7 @@
 use crate::bsp::entities::{self, EntitySummary, GameMode};
 use crate::bsp::render::{self, RenderOptions};
 use crate::bsp::wad;
-use crate::bsp::{Bsp, Lump, LUMP_ENTITIES, LUMP_LIGHTING, LUMP_MODELS, LUMP_NAMES, LUMP_TEXTURES};
+use crate::bsp::{Bsp, Lump, LUMP_ENTITIES, LUMP_LIGHTING, LUMP_NAMES, LUMP_TEXTURES, LUMP_VISIBILITY};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
@@ -15,7 +15,7 @@ pub struct Bounds {
     pub size: [f32; 3],
 }
 
-/// Achado barato (id + severidade), calculado na varredura sem abrir o BSP inteiro.
+/// Achado (id + severidade) calculado na varredura, sem abrir o BSP inteiro.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Problem {
     pub id: String,
@@ -40,8 +40,8 @@ pub struct MapSummary {
     pub fullbright: bool,
     /// preenchido quando o arquivo não pôde ser lido
     pub error: Option<String>,
-    /// regras que dá para decidir só com entidades + cabeçalho (sem `poucos-spawns`,
-    /// que depende do nº de slots escolhido na UI)
+    /// todas as regras que não olham o disco (sem `poucos-spawns`, que depende do nº de
+    /// slots escolhido na UI): os críticos daqui são os mesmos da auditoria
     #[serde(default)]
     pub problems: Vec<Problem>,
     /// versão do BSP (30 GoldSrc, 29 Quake)
@@ -176,7 +176,8 @@ fn blank_summary(path: &Path) -> MapSummary {
     }
 }
 
-/// Resumo barato: cabeçalho + lump de entidades + lump de modelos.
+/// Resumo barato: cabeçalho, entidades, modelos e a árvore (planos, nós e folhas). Os lumps
+/// que pesam (luz, visibilidade, faces) ficam no disco; texturas, só se o mapa não declara WAD.
 pub fn summarize_file(path: &Path) -> MapSummary {
     let mut summary = blank_summary(path);
 
@@ -216,38 +217,27 @@ pub fn summarize_file(path: &Path) -> MapSummary {
     let parsed = entities::parse(&text);
     let ents = entities::summarize(&parsed);
 
-    let model_bytes = read_lump(&mut file, lumps[LUMP_MODELS]).unwrap_or_default();
-    let first_model = parse_first_model(&model_bytes);
+    let file_size = summary.file_size;
+    let inside = |lump: Lump| lump.offset as u64 + lump.length as u64 <= file_size;
+    let bsp = Bsp::for_findings(summary.bsp_version, lumps, ents.wads.is_empty(), |lump| {
+        if inside(lump) { read_lump(&mut file, lump).ok() } else { None }
+    });
+    let visibility = lumps[LUMP_VISIBILITY];
+    let has_vis = visibility.length > 0 && inside(visibility);
 
     summary.title = ents.title.clone();
     summary.mode_by_entities = ents.mode_by_entities;
     summary.ct_spawns = ents.ct_spawns;
     summary.t_spawns = ents.t_spawns;
     summary.entity_count = ents.total;
-    summary.bounds = bounds_of(first_model);
+    summary.bounds = bounds_of(bsp.bounds());
     summary.fullbright = lumps[LUMP_LIGHTING].length == 0;
     summary.problems = crate::diagnostics::entity_findings(&summary, &ents, 0)
         .into_iter()
+        .chain(crate::diagnostics::bsp_findings(&ents, &bsp, has_vis))
         .map(|f| Problem { id: f.id.to_string(), severity: f.severity })
         .collect();
     summary
-}
-
-fn parse_first_model(bytes: &[u8]) -> Option<crate::bsp::Model> {
-    use crate::bsp::reader::Cursor;
-    if bytes.len() < 64 {
-        return None;
-    }
-    let mut cur = Cursor::new(bytes);
-    let mins = cur.vec3().ok()?;
-    let maxs = cur.vec3().ok()?;
-    let origin = cur.vec3().ok()?;
-    let headnode = cur.i32().ok()?;
-    let hull_heads = [cur.i32().ok()?, cur.i32().ok()?, cur.i32().ok()?];
-    let visleafs = cur.i32().ok()?;
-    let first_face = cur.i32().ok()?;
-    let num_faces = cur.i32().ok()?;
-    Some(crate::bsp::Model { mins, maxs, origin, headnode, hull_heads, visleafs, first_face, num_faces })
 }
 
 pub fn find_bsp_files(dir: &Path) -> Vec<PathBuf> {
@@ -278,8 +268,8 @@ pub struct IndexEntry {
     pub summary: MapSummary,
 }
 
-/// Subir sempre que `summarize_file` ou as regras de `entity_findings` mudarem.
-pub const INDEX_VERSION: u32 = 3;
+/// Subir sempre que `summarize_file` ou as regras de `entity_findings` e `bsp_findings` mudarem.
+pub const INDEX_VERSION: u32 = 4;
 
 fn stamp(path: &Path) -> (u64, u64) {
     let meta = std::fs::metadata(path).ok();
@@ -339,7 +329,7 @@ fn scan_cached_with(dir: &Path, cache: &mut IndexCache, summarize: impl Fn(&Path
 /// Todas as regras que não precisam olhar o disco: entidades + BSP.
 pub fn findings(summary: &MapSummary, ents: &EntitySummary, bsp: &Bsp, slots: usize) -> Vec<Finding> {
     let mut out = crate::diagnostics::entity_findings(summary, ents, slots);
-    out.extend(crate::diagnostics::bsp_findings(ents, bsp));
+    out.extend(crate::diagnostics::bsp_findings(ents, bsp, !bsp.visibility.is_empty()));
     out
 }
 

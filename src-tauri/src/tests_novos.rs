@@ -313,6 +313,44 @@ fn gerar_dados_das_capturas() {
     put("maps_dir.txt", out.join("cstrike").to_string_lossy().to_string());
 }
 
+/// A galeria (varredura) e a auditoria contam os mesmos problemas: o que não depende do
+/// disco nem do número de slots tem de sair igual nas duas.
+#[test]
+fn galeria_e_auditoria_apontam_os_mesmos_problemas() {
+    let base = Options::default();
+    for (name, opts) in [
+        ("de_museu", base),
+        ("de_parede", Options { spawn_in_wall: true, ..base }),
+        ("de_leak", Options { vis: false, ..base }),
+        ("de_tudo", Options { spawn_in_wall: true, vis: false, lighting: false, ..base }),
+        ("de_wad", Options { external_texture: true, ..base }),
+        ("cs_sem_refens", base),
+    ] {
+        let path = write_map("mesma-conta", name, opts);
+        let summary = catalog::summarize_file(&path);
+        let bytes = std::fs::read(&path).unwrap();
+        let bsp = Bsp::parse(&bytes).unwrap();
+        let ents = crate::bsp::entities::summarize(&crate::bsp::entities::parse(&bsp.entities_raw));
+        let full: Vec<_> = catalog::findings(&summary, &ents, &bsp, 0).iter().map(|f| (f.id.to_string(), f.severity)).collect();
+        let scanned: Vec<_> = summary.problems.iter().map(|p| (p.id.clone(), p.severity)).collect();
+        assert_eq!(scanned, full, "{name}");
+    }
+    let stuck = catalog::summarize_file(&write_map("mesma-conta-2", "de_parede", Options { spawn_in_wall: true, ..base }));
+    assert!(stuck.problems.iter().any(|p| p.id == "spawn-em-solido"));
+}
+
+#[test]
+fn varredura_ignora_arvore_fora_do_arquivo() {
+    let path = write_map("arvore-torta", "de_museu", Options { spawn_in_wall: true, ..Options::default() });
+    let mut bytes = std::fs::read(&path).unwrap();
+    // tamanho do lump de nós (5) apontando para muito além do fim do arquivo
+    bytes[4 + 5 * 8 + 4..4 + 5 * 8 + 8].copy_from_slice(&(24 * 80_000_000i32).to_le_bytes());
+    std::fs::write(&path, bytes).unwrap();
+    let summary = catalog::summarize_file(&path);
+    assert!(summary.error.is_none());
+    assert!(summary.problems.iter().all(|p| p.id != "spawn-em-solido"));
+}
+
 // ------------------------------------------------------------------ robustez (revisão)
 
 #[test]

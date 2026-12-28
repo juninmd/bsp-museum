@@ -213,6 +213,29 @@ impl Bsp {
         Ok((version, lumps))
     }
 
+    /// BSP parcial, só com o que `diagnostics::bsp_findings` consulta: tamanho dos lumps,
+    /// modelos e árvore; as texturas só quando `textures` pede (é o lump que pesa).
+    /// `read` devolve os bytes de um lump. Lump torto vira vazio, como em `parse`.
+    pub fn for_findings(version: i32, lumps: [Lump; LUMP_COUNT], textures: bool, mut read: impl FnMut(Lump) -> Option<Vec<u8>>) -> Bsp {
+        let mut lump = |index: usize| {
+            let bytes = read(lumps[index]).unwrap_or_default();
+            let whole = Lump { offset: 0, length: bytes.len() };
+            (bytes, whole)
+        };
+        let (models, planes, nodes, leaves) = (lump(LUMP_MODELS), lump(LUMP_PLANES), lump(LUMP_NODES), lump(LUMP_LEAVES));
+        let texture_bytes = if textures { lump(LUMP_TEXTURES) } else { Default::default() };
+        Bsp {
+            version,
+            lumps,
+            models: read_models(&models.0, models.1).unwrap_or_default(),
+            planes: read_planes(&planes.0, planes.1).unwrap_or_default(),
+            nodes: read_nodes(&nodes.0, nodes.1).unwrap_or_default(),
+            leaves: read_leaves(&leaves.0, leaves.1).unwrap_or_default(),
+            textures: read_textures(&texture_bytes.0, texture_bytes.1).unwrap_or_default().0,
+            ..Bsp::default()
+        }
+    }
+
     pub fn parse(data: &[u8]) -> Result<Bsp> {
         let (version, lumps) = Self::header(data)?;
 

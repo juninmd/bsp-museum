@@ -2,8 +2,9 @@
 //! o servidor travar ou o mapa carregar como deathmatch.
 //!
 //! Três camadas, da mais barata à mais cara:
-//! - `entity_findings`: só entidades e resumo (roda na varredura da pasta inteira);
-//! - `bsp_findings`: geometria/árvore/limites do motor (precisa do BSP aberto);
+//! - `entity_findings`: só entidades e resumo;
+//! - `bsp_findings`: árvore, visibilidade e limites do motor. As duas rodam na varredura da
+//!   pasta (com o BSP parcial de `Bsp::for_findings`) e na auditoria, para as contas baterem;
 //! - `disk_findings`: confere WADs, modelos e sons na pasta do mod.
 
 use crate::bsp::entities::{EntitySummary, GameMode};
@@ -225,9 +226,10 @@ pub fn engine_usage(bsp: &Bsp, ents: &EntitySummary) -> Vec<(&'static str, usize
     usage
 }
 
-/// Regras que precisam do BSP aberto: WAD não declarado, vis ausente, spawn em
-/// sólido e limites do motor.
-pub fn bsp_findings(ents: &EntitySummary, bsp: &Bsp) -> Vec<Finding> {
+/// Regras que precisam da estrutura do BSP: WAD não declarado, vis ausente, spawn em
+/// sólido e limites do motor. `has_vis`: o lump de visibilidade tem dados legíveis.
+/// Se passar a ler outro campo do `Bsp`, carregue-o também em `Bsp::for_findings`.
+pub fn bsp_findings(ents: &EntitySummary, bsp: &Bsp, has_vis: bool) -> Vec<Finding> {
     let mut out = Vec::new();
 
     let from_wad = bsp.textures.iter().filter(|t| !t.embedded).count();
@@ -263,7 +265,7 @@ pub fn bsp_findings(ents: &EntitySummary, bsp: &Bsp) -> Vec<Finding> {
 
     // Leak: o VIS se recusa a rodar num mapa vazado e deixa o lump vazio. É o
     // sinal mais confiável que dá para ler do arquivo compilado.
-    if bsp.leaves.len() > 1 && bsp.visibility.is_empty() {
+    if bsp.leaves.len() > 1 && !has_vis {
         out.push(Finding::new(
             "sem-vis",
             Severity::Warn,
