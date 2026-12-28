@@ -141,7 +141,8 @@ problemas sumiram ou surgiram.
 **Mais regras de diagnóstico** — `spawn-em-solido` (desce a árvore BSP com o ponto do spawn),
 `sem-vis` (o VIS não roda em mapa vazado: é o sinal de *leak* que dá para ler do arquivo),
 `limite-motor` (planos, folhas, vértices, faces, entidades… contra os tetos do HLCSG/engine, aviso
-a 90 %), `textura-ausente`, `wad-nao-encontrado` e `recurso-ausente`.
+a 90 %), `textura-ausente`, `wad-nao-encontrado` e `recurso-ausente`. As três primeiras também
+contam na galeria; as três últimas olham a pasta do mod e só aparecem no detalhe e na auditoria.
 
 ![diagnóstico](../prints/v6-diagnostico.png)
 
