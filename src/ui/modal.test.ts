@@ -55,4 +55,15 @@ describe("modal focus return", () => {
     mod.closeModal();
     expect(fake.activeElement).toBe(opener);
   });
+
+  test("replacing an open dialog invokes the previous onClose callback", () => {
+    let firstClosed = 0;
+    let secondClosed = 0;
+    mod.openModal("First", () => firstClosed++);
+    mod.openModal("Second", () => secondClosed++);
+    expect(firstClosed).toBe(1);
+    expect(secondClosed).toBe(0);
+    mod.closeModal();
+    expect(secondClosed).toBe(1);
+  });
 });

@@ -3,6 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Galeria navegável e observatório de mapas GoldSrc (.bsp) para Half-Life e CS 1.6." />
+    <meta name="theme-color" content="#070b12" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#eef2f7" media="(prefers-color-scheme: light)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="bsp-museum" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
     <title>bsp-museum</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -10,7 +20,7 @@
     <div class="shell">
     <aside class="rail" aria-label="navegação" data-i18n-aria="rail.aria">
       <div class="mark" aria-hidden="true"></div>
-      <nav class="nav-view" role="tablist" aria-label="seção" data-i18n-aria="nav.aria">
+      <nav class="nav-view" aria-label="seção" data-i18n-aria="nav.aria">
         <button id="nav-maps" class="rail-btn active" aria-pressed="true" data-i18n-aria="nav.maps" aria-label="Mapas">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>
           <span class="tip" data-i18n="nav.maps">Mapas</span>

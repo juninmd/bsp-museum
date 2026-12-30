@@ -25,6 +25,11 @@ export function openModal(heading: string, close?: () => void): { body: HTMLElem
   const mine = ++generation;
   // Substituindo um diálogo aberto, o foco atual está dentro dele: volta para quem abriu o primeiro.
   if (modal().hidden) returnFocus = document.activeElement as HTMLElement | null;
+  else {
+    const prevClose = onClose;
+    onClose = null;
+    prevClose?.();
+  }
   onClose = close ?? null;
   title().textContent = heading;
   body().replaceChildren();

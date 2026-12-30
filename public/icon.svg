@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38d9c3"/>
+      <stop offset="55%" stop-color="#1f9aa6"/>
+      <stop offset="100%" stop-color="#f6b93b"/>
+    </linearGradient>
+    <linearGradient id="cut" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070b12" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#0d1522" stop-opacity="0.92"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#bg)"/>
+  <path d="M64 24L98 43.5v39L64 102 30 82.5v-39z" fill="url(#cut)"/>
+  <path d="M64 24L98 43.5 64 63 30 43.5z" fill="#38d9c3" fill-opacity="0.32"/>
+  <path d="M64 63l34-19.5v39L64 102z" fill="#0e857e" fill-opacity="0.5"/>
+  <path d="M64 63L30 43.5v39L64 102z" fill="#f6b93b" fill-opacity="0.28"/>
+  <path d="M64 24L98 43.5v39L64 102 30 82.5v-39z" fill="none" stroke="#eaf0f7" stroke-opacity="0.5" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M64 63V102M64 63l34-19.5M64 63L30 43.5" fill="none" stroke="#eaf0f7" stroke-opacity="0.45" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>
