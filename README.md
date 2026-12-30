@@ -1,12 +1,16 @@
-# bsp-museum
+# <img src="public/icon.svg" width="36" align="absmiddle" alt="" /> bsp-museum
 
-App de computador que transforma uma pasta de mapas de Half-Life e Counter-Strike 1.6 em uma galeria. Cada `.bsp` vira
-um cartão com a planta baixa desenhada a partir do próprio arquivo, os dados do mapa e os problemas que impedem uma
-partida de funcionar.
+App de computador (e PWA no modo web) que transforma uma pasta de mapas de Half-Life e Counter-Strike 1.6 em uma galeria.
+Cada `.bsp` vira um cartão com a planta baixa desenhada a partir do próprio arquivo, os dados do mapa e os problemas que
+impedem uma partida de funcionar.
 
 **[Baixar para Windows, Linux ou macOS](https://github.com/juninmd/bsp-museum/releases/latest)**
 
-![Galeria com nove mapas, três com problema crítico](prints/galeria.png)
+![Tour visual do bsp-museum: galeria escura, paleta de comandos, gaveta de detalhe, Claude Link e tema claro](prints/pr-web-polish/demo-walkthrough.gif)
+
+| Desktop (escuro) | Desktop (claro) | Tablet | Mobile |
+| :---: | :---: | :---: | :---: |
+| ![Galeria no tema escuro](prints/pr-web-polish/desktop-dark.png) | ![Galeria no tema claro](prints/pr-web-polish/desktop-light.png) | ![Layout responsivo em tablet](prints/pr-web-polish/tablet-maps.png) | ![Layout responsivo no celular](prints/pr-web-polish/mobile-maps.png) |
 
 ## O que dá para fazer
 
