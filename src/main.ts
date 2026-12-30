@@ -27,7 +27,7 @@ import { escapeHtml, trapTab } from "./ui/dom.ts";
 import { initModal, isModalOpen, openModal } from "./ui/modal.ts";
 import { initPalette, type PaletteCommand } from "./ui/palette.ts";
 import { initClaudeLink } from "./ui/claude-link.ts";
-import { initSkins } from "./ui/skins/index.ts";
+import type { SkinsController } from "./ui/skins/index.ts";
 
 const gallery = document.querySelector<HTMLElement>("#gallery")!;
 const statusBar = document.querySelector<HTMLElement>("#status")!;
@@ -111,7 +111,7 @@ function refreshLanguage() {
   render();
   updateCompareButton();
   if (current && !drawer.hidden) renderCurrentDetail();
-  skins.refreshLanguage();
+  skins?.refreshLanguage();
   claude.refreshLanguage();
 }
 
@@ -272,9 +272,16 @@ function render() {
     card.querySelector<HTMLInputElement>(".cmp-check")!.addEventListener("change", (e) =>
       toggleCompare(map, (e.target as HTMLInputElement).checked),
     );
-    card.querySelector<HTMLButtonElement>(".fav-btn")!.addEventListener("click", async () => {
-      await updateAnnotation(map, { favorite: !annotationOf(map).favorite });
-      render();
+    const favBtn = card.querySelector<HTMLButtonElement>(".fav-btn")!;
+    favBtn.addEventListener("click", async () => {
+      const nextFav = !annotationOf(map).favorite;
+      await updateAnnotation(map, { favorite: nextFav });
+      if (filters.favoritesOnly) {
+        render();
+      } else {
+        favBtn.setAttribute("aria-pressed", String(nextFav));
+        favBtn.textContent = nextFav ? "★" : "☆";
+      }
       fillTagFilter();
     });
     gallery.append(card);
@@ -391,7 +398,32 @@ function fillTagFilter() {
 
 // -------------------------------------------------------------- seções (features)
 
+let skins: SkinsController | null = null;
+let skinsLoading: Promise<SkinsController> | null = null;
+let activeView: "maps" | "skins" | "claude" = "maps";
+
+function ensureSkins(): Promise<SkinsController> {
+  if (skins) return Promise.resolve(skins);
+  if (!skinsLoading) {
+    skinsSection.innerHTML = `<div class="exp-state"><div class="spinner" aria-hidden="true"></div></div>`;
+    skinsLoading = import("./ui/skins/index.ts")
+      .then(({ initSkins }) => {
+        skins = initSkins(skinsSection, {
+          getLastDir: () => settings.last_dir,
+        });
+        return skins;
+      })
+      .catch((err) => {
+        skinsLoading = null;
+        skinsSection.innerHTML = `<div class="exp-state exp-error">${escapeHtml(String(err))}</div>`;
+        throw err;
+      });
+  }
+  return skinsLoading;
+}
+
 function switchView(view: "maps" | "skins" | "claude") {
+  activeView = view;
   const showMaps = view === "maps";
   const showSkins = view === "skins";
   const showClaude = view === "claude";
@@ -410,15 +442,18 @@ function switchView(view: "maps" | "skins" | "claude") {
   statusBar.hidden = !showMaps;
   skinsSection.hidden = !showSkins;
   claudeSection.hidden = !showClaude;
-  if (showSkins) skins.show();
-  else skins.hide();
+  if (showSkins) {
+    void ensureSkins()
+      .then((ctrl) => {
+        if (activeView === "skins") ctrl.show();
+      })
+      .catch(() => {});
+  } else {
+    skins?.hide();
+  }
   if (showClaude) claude.show();
   else claude.hide();
 }
-
-const skins = initSkins(skinsSection, {
-  getLastDir: () => settings.last_dir,
-});
 
 const claude = initClaudeLink(claudeSection, { getLastDir: () => settings.last_dir });
 
@@ -671,3 +706,16 @@ void (async () => {
   if (settings.last_dir) await loadDir(settings.last_dir);
   else render();
 })();
+
+// PWA: registra o service worker apenas quando rodando em navegador web (não no app Tauri).
+if (
+  "serviceWorker" in navigator &&
+  !("__TAURI_INTERNALS__" in window) &&
+  (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")
+) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js").catch(() => {
+      // sem suporte ou bloqueado pelo ambiente: segue normalmente sem offline cache
+    });
+  });
+}

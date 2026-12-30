@@ -9,7 +9,7 @@ import { findingText, modeLabel, t } from "../i18n.ts";
 import { annotationOf, updateAnnotation } from "../store.ts";
 import { normalizeTag } from "../lib/filters.ts";
 import type { EntityRow, Finding, MapDetail, MapSummary, MeshDetail, ResourceItem } from "../types.ts";
-import { mount3D, type Viewer3D } from "../viewer3d.ts";
+import type { Viewer3D } from "../viewer3d.ts";
 import { $, escapeHtml } from "./dom.ts";
 import { createLayersPanel, type LayersPanel } from "./layers.ts";
 
@@ -302,17 +302,25 @@ export function wireDetail(root: HTMLElement, d: MapDetail, map: MapSummary, ctx
     setCameraHint("viewer.orbitHint");
 
     let cached = meshCache.get(d.summary.path);
+    let viewerMod: typeof import("../viewer3d.ts");
     if (!cached) {
       viewerHolder.innerHTML = `<div class="loading">${escapeHtml(t("viewer.loading"))}</div>`;
       try {
-        const mesh = withExtraDefaults(await invoke<MeshDetail>("map_mesh", { path: d.summary.path }));
+        const [meshRaw, mod] = await Promise.all([
+          invoke<MeshDetail>("map_mesh", { path: d.summary.path }),
+          import("../viewer3d.ts"),
+        ]);
+        const mesh = withExtraDefaults(meshRaw);
         cached = { mesh, chunks: await buildChunksAsync(mesh) };
         cacheMesh(d.summary.path, cached);
+        viewerMod = mod;
       } catch (err) {
         if (mine !== seq) return;
         viewerHolder.innerHTML = `<div class="loading error">${escapeHtml(String(err))}</div>`;
         return;
       }
+    } else {
+      viewerMod = await import("../viewer3d.ts");
     }
     if (mine !== seq) return; // outra troca de aba (ou o fechamento) veio durante o carregamento
     viewerHolder.replaceChildren();
@@ -322,7 +330,7 @@ export function wireDetail(root: HTMLElement, d: MapDetail, map: MapSummary, ctx
     const { mesh, chunks } = cached;
     $<HTMLElement>(root, "#lm-wrap").hidden = next !== "tex" || !mesh.lightmap;
     $<HTMLElement>(root, "#pvs-wrap").hidden = !mesh.pvs;
-    activeViewer = mount3D(viewerHolder, mesh, { textured: next === "tex", chunks });
+    activeViewer = viewerMod.mount3D(viewerHolder, mesh, { textured: next === "tex", chunks });
     activeViewer.setLightmaps(lmBox.checked);
     activeViewer.setPvs(pvsBox.checked);
     activeViewer.setTransparent(alphaBox.checked);
